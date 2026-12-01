@@ -99,10 +99,10 @@ Doppelklick auf **`uninstall.bat`** (bei geschlossenem Spiel) – die Terrain-Da
 
 Find The Needle ist ein Godot-4.7-Spiel mit verschlüsselten Spieldaten. Die Mod entschlüsselt nichts: Sie gibt sich als die
 Terrain3D-Erweiterung (`libterrain…dll`) aus, reicht deren Start an die echte DLL weiter und bekommt so die offizielle
-GDExtension-Schnittstelle von Godot. Darüber liest und ändert sie die Variablen der Spielskripte per Namen (`src/gd.h`) –
+GDExtension-Schnittstelle von Godot. Darüber liest und ändert sie die Variablen der Spielskripte per Namen (`shared/godot/gd.h`) –
 im Haupt-Thread des Spiels über `register_main_loop_callbacks`. Das Menü ist das ImGui-Overlay aus `shared/unreal` (D3D12).
 
-`src/probe.cpp` ist ein Entwickler-Werkzeug: Es schreibt die Struktur des Spiels (Autoloads, Szene, Skript-Variablen) in Textdateien.
+`shared/godot/probe.cpp` ist ein Entwickler-Werkzeug: Es schreibt die Struktur des Spiels (Autoloads, Szene, Skript-Variablen) in Textdateien.
 
 Voraussetzungen: Visual Studio mit C++-Tools, [Dear ImGui 1.91.5](https://github.com/ocornut/imgui), [MinHook](https://github.com/TsudaKageyu/minhook).
 

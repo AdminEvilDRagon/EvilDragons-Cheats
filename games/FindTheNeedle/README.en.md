@@ -99,10 +99,10 @@ Double-click **`uninstall.bat`** (with the game closed) – the game's terrain f
 
 Find The Needle is a Godot 4.7 game with encrypted game data. The mod does not decrypt anything: it stands in for the
 Terrain3D extension (`libterrain…dll`), passes its start-up on to the real DLL and so gets Godot's official GDExtension
-interface. Through it, it reads and changes the game scripts' variables by name (`src/gd.h`) – on the game's main thread
+interface. Through it, it reads and changes the game scripts' variables by name (`shared/godot/gd.h`) – on the game's main thread
 via `register_main_loop_callbacks`. The menu is the ImGui overlay from `shared/unreal` (D3D12).
 
-`src/probe.cpp` is a developer tool: it writes the game's structure (autoloads, scene, script variables) to text files.
+`shared/godot/probe.cpp` is a developer tool: it writes the game's structure (autoloads, scene, script variables) to text files.
 
 Requirements: Visual Studio with the C++ tools, [Dear ImGui 1.91.5](https://github.com/ocornut/imgui), [MinHook](https://github.com/TsudaKageyu/minhook).
 

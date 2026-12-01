@@ -1,7 +1,9 @@
-// Find The Needle - structure probe (development tool, not shipped).
-// Stands in for libterrain (Terrain3D): forwards the extension init to the real DLL, then dumps the
-// game's autoloads, scene tree and script variables to EvilDragon\FindTheNeedle-probe-<n>.txt.
-// A dump is written ~10 s after start and every time F8 is pressed.
+// Godot structure probe (development tool, not shipped).
+// Stands in for one of the game's GDExtension DLLs: forwards the extension init to the real DLL
+// (renamed to <name>.original.dll), then dumps the game's autoloads, scene tree, script variables and
+// constants to EvilDragon\probe-<n>.txt next to the exe. A dump is written ~10 s after start and on F8.
+// Build with build_probe.bat <entry symbol> <dll name without .dll>, e.g.
+//   build_probe.bat godotsteam_init libgodotsteam.windows.template_release.x86_64
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdio>
@@ -24,7 +26,7 @@ static std::wstring Dir()
 
 static void Out(const std::string& s)
 {
-    if (!g_out || g_lines > 60000) return;
+    if (!g_out || g_lines > 150000) return;
     fputs(s.c_str(), g_out); fputc('\n', g_out);
     g_lines++;
 }
@@ -139,7 +141,7 @@ static void Dump(const char* why)
     static int count;
     std::wstring dir = Dir() + L"EvilDragon\\";
     CreateDirectoryW(dir.c_str(), nullptr);
-    std::wstring file = dir + L"FindTheNeedle-probe-" + std::to_wstring(++count) + L".txt";
+    std::wstring file = dir + L"probe-" + std::to_wstring(++count) + L".txt";
     g_out = _wfopen(file.c_str(), L"w");
     g_lines = 0; g_nodes = 0;
     Out(std::string("dump: ") + why);
@@ -164,31 +166,47 @@ static void Dump(const char* why)
         Out("\n==== current scene ====");
         DumpNode(scene, 0, 7, true);
     }
-    for (const char* a : { "GameState", "Tech", "Cfg", "SaveManager", "Leaderboard", "Achievements" })
-        DumpConstants(a, Call(Child(root, a), "get_script"));
+    // constants of every autoload
+    for (int64_t i = 0; i < n; i++)
+    {
+        V k = Index(kids, i);
+        if (!scene.nil() && ToObj(k) == ToObj(scene)) continue;
+        DumpConstants(Text(Call(k, "get_name")).c_str(), Call(k, "get_script"));
+    }
     V player;
     {
         V pl = FromName("player");
         V list = Call(tree, "get_nodes_in_group", { &pl });
         if (Size(list) > 0) player = Index(list, 0);
+        if (player.nil() && !scene.nil()) { V nm = FromStr("Player"); V rec = FromBool(true); V own = FromBool(false); player = Call(scene, "find_child", { &nm, &rec, &own }); }
     }
     if (!player.nil())
     {
+        Out("\n==== player: " + Text(Call(player, "get_path")) + " ====");
         DumpConstants("Player", Call(player, "get_script"));
-        for (const char* m : { "stamina", "jetpack", "_boots", "carry", "build", "shop", "catalog", "tech_panel", "death" })
+        // helper objects the player script holds (stamina, inventory ...)
+        V props = Call(player, "get_property_list");
+        for (int64_t i = 0; i < Size(props); i++)
         {
-            V o = Get(player, m);
-            DumpObject(m, o);
-            if (ToObj(o)) DumpConstants(m, Call(o, "get_script"));
+            V d = Index(props, i);
+            if (!(ToInt(Key(d, "usage")) & 4096)) continue;
+            std::string name = Text(Key(d, "name"));
+            V o = Get(player, name.c_str());
+            if (o.type() != OBJECT || !ToObj(o)) continue;
+            std::string cls = Text(Call(o, "get_class"));
+            if (cls == "RefCounted" || cls == "Resource") DumpObject(name.c_str(), o);
         }
     }
+    // every script class of the game: constants (data tables) and functions with their parameters
     V loader = Singleton("ResourceLoader");
-    for (const char* path : { "res://scripts/items/item_db.gd", "res://scripts/tech/tech_tree.gd", "res://scripts/needles/needle_types.gd",
-                              "res://scripts/items/scrap_db.gd", "res://scripts/items/product_levels.gd", "res://scripts/items/prop_manager.gd" })
+    V gclasses = Call(Singleton("ProjectSettings"), "get_global_class_list");
+    for (int64_t ci = 0; ci < Size(gclasses); ci++)
     {
-        V p = FromStr(path);
+        std::string path = Text(Key(Index(gclasses, ci), "path"));
+        if (path.rfind("res://addons", 0) == 0) continue;
+        V p = FromStr(path.c_str());
         V script = Call(loader, "load", { &p });
-        DumpConstants(path, script);
+        DumpConstants(path.c_str(), script);
         if (script.nil()) continue;
         V methods = Call(script, "get_script_method_list");
         std::string line;
@@ -236,12 +254,12 @@ static void Frame()
 
 using InitFn = Bool (*)(GetProc, void*, Init*);
 
-extern "C" __declspec(dllexport) Bool terrain_3d_init(GetProc gp, void* library, Init* init)
+extern "C" __declspec(dllexport) Bool PROBE_ENTRY(GetProc gp, void* library, Init* init)
 {
     g_library = library;
-    std::wstring real = Dir() + L"libterrain.windows.release.x86_64.original.dll";
+    std::wstring real = Dir() + PROBE_ORIGINAL;
     HMODULE h = LoadLibraryW(real.c_str());
-    InitFn orig = h ? (InitFn)GetProcAddress(h, "terrain_3d_init") : nullptr;
+    InitFn orig = h ? (InitFn)GetProcAddress(h, PROBE_ENTRY_NAME) : nullptr;
     Bool ok = orig ? orig(gp, library, init) : 0;
     if (Load(gp))
     {
