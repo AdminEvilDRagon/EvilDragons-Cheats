@@ -259,6 +259,9 @@ public static class Ui
     // Set Manual = true there: every helper then places itself with its own simple layout.
     // Rows need their column count up front: BeginRow(n) ... EndRow().
     public static bool Manual;
+    /// IL2CPP games with a stripped IMGUI: never create GUILayout options or ask GUILayoutUtility for rects.
+    /// Calling a stripped method crashes the game natively (no exception to catch).
+    public static bool Stripped;
     /// Some games strip GUI.Button too (only GUI.Label/Box survive). With OwnButtons (needs Manual)
     /// buttons are drawn as boxes and the game feeds the mouse click in itself:
     /// set Click (GUI coordinates, after the menu scale) for one frame, the button under it fires.
@@ -393,7 +396,7 @@ public static class Ui
     {
         if (opts != null && opts.Length > 0) return opts;
         // manual layout never uses options - and creating one crashes games that stripped GUILayout
-        if (Manual) return Array.Empty<GUILayoutOption>();
+        if (Manual || Stripped) return Array.Empty<GUILayoutOption>();
         if (shrink == null) { try { shrink = new[] { GUILayout.MinWidth(0f) }; } catch { shrink = Array.Empty<GUILayoutOption>(); } }
         return shrink;
     }
@@ -418,11 +421,11 @@ public static class Ui
         bool hit;
         if (Styled && styleCallOk && style != null)
         {
-            try { hit = GUILayout.Button(text, style, opts); try { LastRect = GUILayoutUtility.GetLastRect(); } catch { } return hit; }
+            try { hit = GUILayout.Button(text, style, opts); if (!Stripped) try { LastRect = GUILayoutUtility.GetLastRect(); } catch { } return hit; }
             catch { styleCallOk = false; }
         }
         hit = GUILayout.Button(text, opts);
-        try { LastRect = GUILayoutUtility.GetLastRect(); } catch { }
+        if (!Stripped) try { LastRect = GUILayoutUtility.GetLastRect(); } catch { }
         return hit;
     }
 

@@ -17,7 +17,7 @@ namespace CanEmAllCheats;
 public class Plugin : BasePlugin
 {
     public const string Guid = "evildragon.cheats.canemall";
-    public const string Version = "2.0.0";
+    public const string Version = "2.1.0";
 
     internal static ManualLogSource L;
     internal static ConfigFile Cfg;
@@ -32,6 +32,7 @@ public class Plugin : BasePlugin
         KeyTeleport = Config.Bind("Hotkeys", "TeleportAll", "T", "Teleport all creatures and cans");
         KeySpawn = Config.Bind("Hotkeys", "Spawn", "J", "Spawn selected creature");
         Theme = Config.Bind("Interface", "Theme", "Dragon", "Menu theme: " + string.Join(", ", Ui.ThemeNames));
+        Ui.Stripped = true;   // this game strips parts of IMGUI - creating GUILayout options crashes it
         Ui.InitialTheme = Theme.Value;
         Ui.Log = m => Log.LogWarning(m);
 
@@ -96,6 +97,31 @@ public static class Patches
     [HarmonyPostfix, HarmonyPatch(typeof(BulletCounter), nameof(BulletCounter.UpdateFuelCount))]
     static void FuelCountPost(BulletCounter __instance) => CheatMenu.ApplyInfinity(__instance);
 
+    // casino: every spin wins, optionally always the prize with the biggest multiplier
+    static float baseWin = -1f, baseNearMiss = -1f;
+    [HarmonyPrefix, HarmonyPatch(typeof(SlotMachine), nameof(SlotMachine.GenerateResult))]
+    static void SlotOdds(SlotMachine __instance)
+    {
+        if (baseWin < 0f) { baseWin = __instance.winChance; baseNearMiss = __instance.nearMissChance; }
+        bool win = CheatMenu.SlotWin || CheatMenu.SlotJackpot;
+        __instance.winChance = win ? 1f : baseWin;
+        __instance.nearMissChance = win ? 0f : baseNearMiss;
+    }
+
+    [HarmonyPostfix, HarmonyPatch(typeof(SlotMachine), nameof(SlotMachine.GetRandomPrize))]
+    static void SlotPrize(SlotMachine __instance, ref int __result)
+    {
+        if (!CheatMenu.SlotJackpot || __instance.prizes == null) return;
+        int best = __result;
+        float top = float.MinValue;
+        for (int i = 0; i < __instance.prizes.Length; i++)
+        {
+            var pr = __instance.prizes[i];
+            if (pr != null && pr.multiplier > top) { top = pr.multiplier; best = i; }
+        }
+        __result = best;
+    }
+
     [HarmonyPrefix, HarmonyPatch(typeof(MoneyManager), nameof(MoneyManager.AddMoney))]
     static void AddMoneyPre(ref int amount)
     {
@@ -109,7 +135,7 @@ public class CheatMenu : MonoBehaviour
 {
     public CheatMenu(IntPtr ptr) : base(ptr) { }
 
-    public static bool GodMode, OneHit, InfAmmo;
+    public static bool GodMode, OneHit, InfAmmo, SlotWin, SlotJackpot;
     public static float SpeedMult = 1f;
     public static int MoneyMult = 1;
 
@@ -143,6 +169,8 @@ public class CheatMenu : MonoBehaviour
             spawnCount = Saved.Get("SpawnCount", 1L);
             canCount = Saved.Get("CanCount", 5L);
             canValue = Saved.Get("CanValue", 1000L);
+            SlotWin = Saved.Get("CasinoAlwaysWin", false);
+            SlotJackpot = Saved.Get("CasinoAlwaysJackpot", false);
         }
         catch (Exception e) { Plugin.L.LogWarning("Load settings: " + e.Message); }
     }
@@ -168,6 +196,8 @@ public class CheatMenu : MonoBehaviour
             Saved.Set("SpawnCount", spawnCount);
             Saved.Set("CanCount", canCount);
             Saved.Set("CanValue", canValue);
+            Saved.Set("CasinoAlwaysWin", SlotWin);
+            Saved.Set("CasinoAlwaysJackpot", SlotJackpot);
             Saved.Flush();
             SetStatus("Settings saved - they load automatically next time");
         }
@@ -569,6 +599,14 @@ public class CheatMenu : MonoBehaviour
         Ui.Header("Income Multiplier");
         MoneyMult = Ui.Chips(MoneyMult, MultPresets, v => "x" + v, 6);
 
+        Ui.Header("Casino");
+        bool casinoOpen = false;
+        try { casinoOpen = MailManager.Instance != null && MailManager.Instance.HasAccepted(MailId.FeelingLucky); } catch { }
+        if (casinoOpen) Ui.Label("Slot machine unlocked", Ui.Text);
+        else if (Ui.Button("Unlock Casino now", Ui.Primary)) UnlockCasino();
+        SlotWin = Ui.Toggle(SlotWin, "Always Win", "every slot machine spin wins");
+        SlotJackpot = Ui.Toggle(SlotJackpot, "Always Jackpot", "every spin lands on the biggest prize");
+
         Ui.Header("Rebirth Points");
         var sd = SaveManager.Instance != null ? SaveManager.Instance.CurrentSaveData : null;
         GUILayout.BeginHorizontal();
@@ -961,6 +999,32 @@ public class CheatMenu : MonoBehaviour
             catch (Exception ex) { Plugin.L.LogError(ex); }
         }
         SetStatus($"Spawned {ok} can(s) worth ${canValue:N0}");
+    }
+
+    // the slot machine comes with the "Feeling Lucky" mail - receive and accept it right away
+    void UnlockCasino()
+    {
+        var mm = MailManager.Instance;
+        if (mm == null) { SetStatus("Load a save first"); return; }
+        try
+        {
+            if (!mm.HasReceived(MailId.FeelingLucky)) mm.Receive(MailId.FeelingLucky);
+            var mails = mm.GetMails();
+            if (mails != null)
+                foreach (var m in mails)
+                    if (m != null && m.id == MailId.FeelingLucky) { m.opened = true; m.accepted = true; }
+            mm.ApplyReceivedMail(MailId.FeelingLucky, true);
+            mm.ApplyAcceptedMail(MailId.FeelingLucky, true);
+            mm.UpdateNotificationCounter(false);
+            var gp = GameManager.Instance != null ? GameManager.Instance.gamblingPanel : null;
+            if (gp != null && gp.unlocked != null && !gp.unlocked.activeSelf)
+            {
+                gp.unlocked.SetActive(true);
+                if (gp.locked != null) gp.locked.gameObject.SetActive(false);
+            }
+            SetStatus("Casino unlocked - the slot machine is ready");
+        }
+        catch (Exception ex) { Plugin.L.LogError(ex); SetStatus("Could not unlock the casino"); }
     }
 
     void UnlockAllSkills()

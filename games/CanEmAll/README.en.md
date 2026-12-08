@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.0.0-00ff4c?style=for-the-badge&labelColor=0b1a10" />
+  <img src="https://img.shields.io/badge/version-2.1.0-00ff4c?style=for-the-badge&labelColor=0b1a10" />
   <img src="https://img.shields.io/badge/Unity-6%20IL2CPP-00e5ff?style=for-the-badge&labelColor=0b1a10" />
   <img src="https://img.shields.io/badge/BepInEx-6%20(be.793)-ff2fbf?style=for-the-badge&labelColor=0b1a10" />
   <img src="https://img.shields.io/badge/platform-Windows-ffb300?style=for-the-badge&labelColor=0b1a10" />
@@ -49,7 +49,7 @@ The installation takes about 5 minutes and only has to be done once.
 ### Step 4 – Install the cheats
 
 1. Go to the [**Releases**](https://github.com/AdminEvilDRagon/EvilDragons-Cheats/releases) page and download
-   **`EvilDragons-Cheats-CanEmAll-v2.0.0.zip`**.
+   **`EvilDragons-Cheats-CanEmAll-v2.1.0.zip`**.
 2. Open the ZIP and copy the `BepInEx` folder inside it into your game folder.
    If Windows asks whether to merge/replace, click **Yes**.
 3. Check: the file `EvilDragon.CanEmAllCheats.dll` is now in `BepInEx\plugins\`.
@@ -65,7 +65,7 @@ Start the game, load your save and press **F1**. The menu opens on the left side
 | Tab | What you can do |
 |:--|:--|
 | **Player** | God mode, one-hit kill, infinite ammo (HUD shows ∞), auto kill, infinite stamina, walk speed up to 10x, game speed 0.25x–5x, freeze the day timer, kill all enemies |
-| **Money** | Add, remove or set money (presets or your own amount), income multiplier up to x100, rebirth points |
+| **Money** | Add, remove or set money (presets or your own amount), income multiplier up to x100, rebirth points, **unlock the casino instantly**, slot machine always wins / always jackpot |
 | **Factory** | Machines 20x faster, conveyor x4, all cans shiny, extra cans per enemy, turrets with infinite ammo, turn on all machines, unlock all skills |
 | **Spawn** | Spawn any creature (1–1000, shiny optional) at your crosshair or in front of you, spawn cans with any value, teleport creatures / cans / everything to your crosshair or to you |
 | **Settings** | 6 themes, change hotkeys, Save Settings |
@@ -122,6 +122,11 @@ The DLL is copied into `BepInEx\plugins` automatically (unless the game is runni
 </details>
 
 ## Changelog
+
+**2.1.0**
+- New: unlock the casino instantly – the slot machine is ready right away
+- New: casino *Always Win* and *Always Jackpot*
+- Fixed: crash when opening the menu with F1
 
 **2.0.0**
 - New name: EvilDragon's Cheats, with logo
