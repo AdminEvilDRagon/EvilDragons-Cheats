@@ -166,7 +166,11 @@ static void InitImGuiCommon()
     std::string semi = std::string(fonts) + "\\Fonts\\seguisb.ttf";
     ImFontConfig cfg; cfg.OversampleH = 2; cfg.OversampleV = 2;
     const ImWchar* ranges = io.Fonts->GetGlyphRangesDefault();
-    if (GetFileAttributesA(semi.c_str()) != INVALID_FILE_ATTRIBUTES) io.Fonts->AddFontFromFileTTF(semi.c_str(), 18.0f, &cfg, ranges);
+    // menu text: Segoe UI Black (falls back to Bold, Semibold, then ImGui's own font)
+    std::string black = std::string(fonts) + "\\Fonts\\seguibl.ttf";
+    if (GetFileAttributesA(black.c_str()) != INVALID_FILE_ATTRIBUTES) io.Fonts->AddFontFromFileTTF(black.c_str(), 18.0f, &cfg, ranges);
+    else if (GetFileAttributesA(bold.c_str()) != INVALID_FILE_ATTRIBUTES) io.Fonts->AddFontFromFileTTF(bold.c_str(), 18.0f, &cfg, ranges);
+    else if (GetFileAttributesA(semi.c_str()) != INVALID_FILE_ATTRIBUTES) io.Fonts->AddFontFromFileTTF(semi.c_str(), 18.0f, &cfg, ranges);
     else io.Fonts->AddFontDefault();
     if (GetFileAttributesA(bold.c_str()) != INVALID_FILE_ATTRIBUTES) io.Fonts->AddFontFromFileTTF(bold.c_str(), 24.0f, &cfg, ranges);
 
